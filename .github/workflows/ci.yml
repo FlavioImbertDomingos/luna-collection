@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  COLL: ansible_collections/flavioimbertdomingos/luna
+
+jobs:
+  units:
+    name: Unit tests (both transports, live mock) py${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install ansible-core pytest flask requests cryptography ruff
+      - run: ruff check . && ruff format --check .
+      - run: python -m pytest -q $COLL/tests/unit -p no:cacheprovider -W ignore
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
+
+  sanity:
+    name: ansible-test sanity + docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core
+      - run: cd $COLL && ansible-test sanity --python 3.12 --requirements --skip-test pylint
+      - name: ansible-doc renders every module
+        run: |
+          for m in luna_facts luna_partition luna_policy luna_user luna_client luna_command luna_ha_group luna_backup_verify; do
+            ansible-doc -t module flavioimbertdomingos.luna.$m > /dev/null
+          done
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
+
+  playbooks:
+    name: Playbooks against the mock (facts, drift, converge x2, HA, backups, REST-down fallback)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core flask cryptography
+      - name: Start the mock
+        run: |
+          (cd mock-luna && nohup python3 app.py > /tmp/mock.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sk https://127.0.0.1:8443/mock/health && break; sleep 1; done
+      - name: Run the demo story
+        run: sh demo/run.sh
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
+          ANSIBLE_LOCALHOST_WARNING: "false"
+          ANSIBLE_INVENTORY_UNPARSED_WARNING: "false"
+          LUNA_HOST: 127.0.0.1
+          LUNA_PORT: "8443"
+          LUNA_PASSWORD: PASSWORD
+          LUNA_CO_PASSWORD: co-password
+          MOCK_URL: https://127.0.0.1:8443
+          LUNA_LUNASH_COMMAND: python3 ${{ github.workspace }}/mock-luna/lunash.py
+          LUNA_LUNACM_COMMAND: python3 ${{ github.workspace }}/mock-luna/lunacm.py
+      - name: The stale-backup scenario must fail the audit
+        run: |
+          curl -sk -X POST https://127.0.0.1:8443/mock/scenario/backup-stale
+          if ansible-playbook flavioimbertdomingos.luna.backup_check -e @demo/client.yml; then echo "expected failure"; exit 1; fi
+          grep -q PROBLEM /tmp/luna-backup-report.md
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
+          LUNA_CO_PASSWORD: co-password
+          MOCK_URL: https://127.0.0.1:8443
+          LUNA_LUNACM_COMMAND: python3 ${{ github.workspace }}/mock-luna/lunacm.py
+      - if: failure()
+        run: cat /tmp/mock.log
+
+  compose-smoke:
+    name: docker compose up (the two-minute demo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --abort-on-container-exit --exit-code-from ansible
+      - if: always()
+        run: docker compose down -v
+
+  build-collection:
+    name: ansible-galaxy collection build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core
+      - run: cd $COLL && ansible-galaxy collection build --output-path /tmp/build && ls -la /tmp/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collection-tarball
+          path: /tmp/build/*.tar.gz
+
