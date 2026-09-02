@@ -6,6 +6,9 @@ HA groups and backup verification. REST API first, LunaSH over SSH as the fallba
 client side. Ships with a stateful **mock appliance**, so the whole thing runs with `docker compose up`
 and no HSM.
 
+<img width="1281" height="715" alt="image" src="https://github.com/user-attachments/assets/925513c5-233d-4477-8389-f92662330388" />
+
+
 [![CI](https://github.com/FlavioImbertDomingos/luna-collection/actions/workflows/ci.yml/badge.svg)](https://github.com/FlavioImbertDomingos/luna-collection/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
