@@ -1,0 +1,44 @@
+# The baseline for the demo appliance. Same file works for a real one: change host/creds.
+luna_host: "{{ lookup('env', 'LUNA_HOST') | default('127.0.0.1', true) }}"
+luna_port: "{{ lookup('env', 'LUNA_PORT') | default(8443, true) }}"
+luna_username: admin
+luna_password: "{{ lookup('env', 'LUNA_PASSWORD') }}"
+luna_validate_certs: false            # the mock has a self-signed cert; keep true for real appliances
+luna_transport: auto
+luna_lunash_command: "{{ lookup('env', 'LUNA_LUNASH_COMMAND') | default(none, true) }}"
+
+luna_partitions:
+  - name: payments-tokenization
+    size: 4194304
+    policies:
+      - { id: 22, value: on }          # Allow activation
+      - { id: 23, value: on }          # Allow auto-activation
+      - { id: 20, value: 5 }           # Max failed user logins
+  - name: pki-issuing-ca
+    size: 2097152
+  - name: db-tde
+  - name: swift-signing                # new: not on the appliance yet
+    size: 1048576
+    policies:
+      - { id: 22, value: on }
+
+luna_partitions_absent: []
+
+luna_hsm_policies:
+  23: 1                                # Allow partition groups (non-destructive)
+
+luna_users:
+  - { name: admin, roles: [admin] }
+  - { name: monitor, roles: [monitor] }
+  - { name: prom-exporter, roles: [monitor] }   # new
+  - { name: auditor, roles: [audit] }           # new
+luna_users_absent:
+  - operator
+
+luna_clients:
+  - { name: app-1, hostname: app-1.bank.internal, partitions: [payments-tokenization] }
+  - { name: app-2, hostname: app-2.bank.internal, partitions: [payments-tokenization] }
+  - { name: app-3, hostname: app-3.bank.internal, partitions: [payments-tokenization] }   # new
+  - { name: ca-1, ip: 10.20.30.41, partitions: [pki-issuing-ca] }
+  - { name: swift-1, hostname: swift-1.bank.internal, partitions: [swift-signing] }        # new
+luna_clients_absent: []

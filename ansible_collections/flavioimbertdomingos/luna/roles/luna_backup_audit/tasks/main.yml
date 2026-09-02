@@ -1,0 +1,46 @@
+---
+- name: Verify each backup (never fails here; the report decides)
+  flavioimbertdomingos.luna.luna_backup_verify:
+    lunacm_command: "{{ luna_lunacm_command }}"
+    source_slot: "{{ item.source_slot }}"
+    backup_slot: "{{ item.backup_slot }}"
+    backup_partition: "{{ item.backup_partition | default(omit) }}"
+    password: "{{ luna_co_password }}"
+    max_age_hours: "{{ item.max_age_hours | default(24) }}"
+    fail_on_problem: false
+  loop: "{{ luna_backups }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _luna_bk
+  ignore_errors: true
+
+- name: Write the evidence report (Markdown)
+  ansible.builtin.template:
+    src: report.md.j2
+    dest: "{{ luna_backup_report_path }}"
+    mode: "0644"
+  delegate_to: localhost
+  run_once: false
+
+- name: Write the evidence report (JSON)
+  ansible.builtin.copy:
+    content: "{{ _luna_bk.results | map(attribute='verification', default={}) | list | to_nice_json }}"
+    dest: "{{ luna_backup_report_json }}"
+    mode: "0644"
+  delegate_to: localhost
+
+- name: Backups that are missing, stale or incomplete
+  ansible.builtin.debug:
+    msg: "{{ item.item.name }}: {{ (item.verification.problems if item.verification is defined else [item.msg]) | join('; ') }}"
+  loop: "{{ _luna_bk.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.failed | default(false) or not (item.verification.ok | default(false))
+
+- name: Fail when any backup has a problem
+  ansible.builtin.assert:
+    that: _luna_bk.results | rejectattr('verification.ok', 'defined') | list | length == 0
+          and _luna_bk.results | map(attribute='verification.ok') | list is all
+    fail_msg: "one or more Luna backups are missing, stale or incomplete -- see {{ luna_backup_report_path }}"
+    success_msg: "all {{ _luna_bk.results | length }} backups verified"
+  when: luna_backup_fail_on_problem

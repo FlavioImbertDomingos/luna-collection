@@ -1,0 +1,12 @@
+requires_ansible: ">=2.15.0"
+action_groups:
+  luna:
+    - luna_facts
+    - luna_partition
+    - luna_policy
+    - luna_user
+    - luna_client
+    - luna_command
+  luna_client:
+    - luna_ha_group
+    - luna_backup_verify

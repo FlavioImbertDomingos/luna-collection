@@ -1,0 +1,43 @@
+---
+# Connection (same names as the modules). Put secrets in vault / env, never here.
+luna_host: ""
+luna_port: 8443
+luna_username: admin
+luna_password: "{{ lookup('env', 'LUNA_PASSWORD') }}"
+luna_validate_certs: true
+luna_ca_path: null
+luna_transport: auto
+luna_lunash_command: null
+luna_ssh_user: admin
+luna_ssh_port: 22
+luna_ssh_key_file: null
+
+# ---- desired state -------------------------------------------------------------------------
+# Partitions that must exist. `size` in bytes (optional).
+luna_partitions: []
+#  - name: payments-tokenization
+#    size: 4194304
+#    policies:                        # partition policies
+#      - { id: 22, value: on }        # Allow activation
+#      - { id: 20, value: 5 }         # Max failed user logins
+
+# Partitions that must NOT exist. Deleting destroys keys: each entry needs `force: true`.
+luna_partitions_absent: []
+#  - { name: legacy-swift, force: true }
+
+# HSM-wide policies, id -> value. Destructive ones need `luna_allow_destructive_policies: true`.
+luna_hsm_policies: {}
+luna_allow_destructive_policies: false
+
+# Appliance users with their exact role set.
+luna_users: []
+#  - { name: prom-exporter, roles: [monitor] }
+luna_users_absent: []
+
+# NTLS clients with their exact partition set.
+luna_clients: []
+#  - { name: app-1, hostname: app-1.bank.internal, partitions: [payments-tokenization] }
+luna_clients_absent: []
+
+# Where to run the modules from (they talk to the appliance over the network).
+luna_delegate_to: localhost

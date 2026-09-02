@@ -1,0 +1,13 @@
+# Client-side demo vars (HA groups and backups live on the Luna client, not the appliance).
+luna_lunacm_command: "{{ lookup('env', 'LUNA_LUNACM_COMMAND') | default('/usr/safenet/lunaclient/bin/lunacm', true) }}"
+luna_co_password: "{{ lookup('env', 'LUNA_CO_PASSWORD') }}"
+
+luna_ha_groups:
+  - { label: payments-ha, members: ["154438865321", "154438865324"], ha_only: true }
+
+luna_backups:
+  - { name: payments-tokenization, source_slot: 0, backup_slot: 3, max_age_hours: 24 }
+  - { name: pki-issuing-ca, source_slot: 2, backup_slot: 3, max_age_hours: 168 }
+
+luna_backup_report_path: /tmp/luna-backup-report.md
+luna_backup_report_json: /tmp/luna-backup-report.json

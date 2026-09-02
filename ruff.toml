@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py311"
+# the collection itself is checked by ansible-test sanity (pep8/pylint profile), not ruff
+exclude = ["ansible_collections"]
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501", "SIM108", "B904", "UP015"]

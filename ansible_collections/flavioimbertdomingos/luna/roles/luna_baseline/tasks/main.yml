@@ -1,0 +1,100 @@
+---
+# Converge one appliance to the declared baseline. Every task is idempotent and honours
+# --check / --diff, so `ansible-playbook --check --diff` is a drift report.
+#
+# Connection settings are applied once through module_defaults for the whole action group,
+# so the tasks below only say *what* should be true.
+
+- name: Luna baseline
+  module_defaults:
+    group/flavioimbertdomingos.luna.luna:
+      host: "{{ luna_host }}"
+      port: "{{ luna_port }}"
+      username: "{{ luna_username }}"
+      password: "{{ luna_password }}"
+      validate_certs: "{{ luna_validate_certs }}"
+      ca_path: "{{ luna_ca_path }}"
+      transport: "{{ luna_transport }}"
+      lunash_command: "{{ luna_lunash_command }}"
+      ssh_user: "{{ luna_ssh_user }}"
+      ssh_port: "{{ luna_ssh_port }}"
+      ssh_key_file: "{{ luna_ssh_key_file }}"
+  block:
+    - name: Partitions present
+      flavioimbertdomingos.luna.luna_partition:
+        name: "{{ item.name }}"
+        size: "{{ item.size | default(omit) }}"
+        state: present
+      loop: "{{ luna_partitions }}"
+      loop_control:
+        label: "{{ item.name }}"
+      delegate_to: "{{ luna_delegate_to }}"
+      register: _luna_parts
+
+    - name: Partition policies
+      flavioimbertdomingos.luna.luna_policy:
+        scope: partition
+        partition: "{{ item.0.name }}"
+        policy: "{{ item.1.id }}"
+        value: "{{ item.1.value }}"
+      loop: "{{ luna_partitions | subelements('policies', skip_missing=true) }}"
+      loop_control:
+        label: "{{ item.0.name }} policy {{ item.1.id }}={{ item.1.value }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: HSM policies
+      flavioimbertdomingos.luna.luna_policy:
+        scope: hsm
+        policy: "{{ item.key }}"
+        value: "{{ item.value }}"
+        allow_destructive: "{{ luna_allow_destructive_policies }}"
+      loop: "{{ luna_hsm_policies | dict2items }}"
+      loop_control:
+        label: "hsm policy {{ item.key }}={{ item.value }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: Appliance users
+      flavioimbertdomingos.luna.luna_user:
+        name: "{{ item.name }}"
+        roles: "{{ item.roles | default([]) }}"
+        state: present
+      loop: "{{ luna_users }}"
+      loop_control:
+        label: "{{ item.name }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: Appliance users absent
+      flavioimbertdomingos.luna.luna_user:
+        name: "{{ item.name | default(item) }}"
+        state: absent
+      loop: "{{ luna_users_absent }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: NTLS clients and their partitions
+      flavioimbertdomingos.luna.luna_client:
+        name: "{{ item.name }}"
+        hostname: "{{ item.hostname | default(omit) }}"
+        ip: "{{ item.ip | default(omit) }}"
+        partitions: "{{ item.partitions | default([]) }}"
+        state: present
+      loop: "{{ luna_clients }}"
+      loop_control:
+        label: "{{ item.name }} -> {{ item.partitions | default([]) | join(',') }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: NTLS clients absent
+      flavioimbertdomingos.luna.luna_client:
+        name: "{{ item.name | default(item) }}"
+        state: absent
+      loop: "{{ luna_clients_absent }}"
+      delegate_to: "{{ luna_delegate_to }}"
+
+    - name: Partitions absent (destroys keys -- force is required per entry)
+      flavioimbertdomingos.luna.luna_partition:
+        name: "{{ item.name }}"
+        state: absent
+        force: "{{ item.force | default(false) }}"
+      loop: "{{ luna_partitions_absent }}"
+      loop_control:
+        label: "{{ item.name }}"
+      delegate_to: "{{ luna_delegate_to }}"

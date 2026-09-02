@@ -1,0 +1,11 @@
+---
+# Converge the appliance to the baseline declared in vars (see roles/luna_baseline/defaults).
+# Run with --check --diff first: that is your drift report.
+#
+#   ansible-playbook flavioimbertdomingos.luna.configure -e @my-hsm.yml --check --diff
+#   ansible-playbook flavioimbertdomingos.luna.configure -e @my-hsm.yml
+- name: Luna baseline
+  hosts: "{{ luna_targets | default('localhost') }}"
+  gather_facts: false
+  roles:
+    - flavioimbertdomingos.luna.luna_baseline

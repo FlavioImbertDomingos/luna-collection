@@ -1,0 +1,27 @@
+namespace: flavioimbertdomingos
+name: luna
+version: 0.1.0
+readme: README.md
+authors:
+  - Flavio Domingos
+description: >-
+  Idempotent Ansible modules for Thales Luna Network HSMs: partitions, policies, appliance users/roles,
+  NTLS client registration, HA groups and backup verification -- REST API first, LunaSH fallback, LunaCM
+  for the client side. Ships with a mock appliance so everything runs without an HSM.
+license:
+  - GPL-3.0-or-later
+tags:
+  - security
+  - hsm
+  - thales
+  - luna
+  - pkcs11
+  - pci
+  - infrastructure
+repository: https://github.com/FlavioImbertDomingos/luna-collection
+documentation: https://github.com/FlavioImbertDomingos/luna-collection
+homepage: https://github.com/FlavioImbertDomingos/luna-collection
+issues: https://github.com/FlavioImbertDomingos/luna-collection/issues
+build_ignore:
+  - tests/output
+  - "*.tar.gz"

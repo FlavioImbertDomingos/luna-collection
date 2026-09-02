@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Flavio Domingos
+  description: Converge a Thales Luna Network HSM to a declared baseline (partitions, policies, users, NTLS clients)
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.15"
+  platforms:
+    - name: GenericLinux
+      versions: [all]
+  galaxy_tags: [hsm, thales, luna, security]
+dependencies: []

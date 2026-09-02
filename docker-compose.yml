@@ -1,0 +1,35 @@
+# One command, whole story:   docker compose up --build
+#
+#   mock-luna  a stateful pretend Luna Network HSM (REST API on https://localhost:8443, admin/PASSWORD)
+#              with a fake LunaSH and a fake LunaCM that share its state
+#   ansible    ansible-core + this collection; runs demo/run.sh (facts -> drift -> converge -> HA -> backups -> fallback)
+#
+# Afterwards:  docker compose run --rm ansible ansible-playbook flavioimbertdomingos.luna.facts -e luna_host=mock-luna -e luna_validate_certs=false
+#              docker compose exec mock-luna python3 lunash.py partition list
+services:
+  mock-luna:
+    build: ./mock-luna
+    ports: ["8443:8443"]
+    environment:
+      MOCK_USERNAME: admin
+      MOCK_PASSWORD: PASSWORD          # demo only
+      MOCK_SCENARIO: healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,ssl;urllib.request.urlopen('https://127.0.0.1:8443/mock/health',context=ssl._create_unverified_context(),timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ansible:
+    build: .
+    depends_on:
+      mock-luna:
+        condition: service_healthy
+    environment:
+      LUNA_HOST: mock-luna
+      LUNA_PORT: "8443"
+      LUNA_PASSWORD: PASSWORD          # appliance admin (REST)   -- demo only
+      LUNA_CO_PASSWORD: co-password    # Crypto Officer (LunaCM) -- demo only
+      MOCK_URL: https://mock-luna:8443
+      LUNA_LUNASH_COMMAND: python3 /work/mock-luna/lunash.py
+      LUNA_LUNACM_COMMAND: python3 /work/mock-luna/lunacm.py

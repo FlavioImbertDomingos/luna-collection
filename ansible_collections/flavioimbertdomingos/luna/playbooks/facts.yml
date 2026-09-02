@@ -1,0 +1,53 @@
+---
+# ansible-playbook flavioimbertdomingos.luna.facts -e luna_host=hsm-01 -e luna_username=monitor
+- name: What is on this Luna?
+  hosts: localhost
+  gather_facts: false
+  vars:
+    luna_host: "{{ lookup('env', 'LUNA_HOST') | default('hsm-01', true) }}"
+    luna_port: "{{ lookup('env', 'LUNA_PORT') | default(8443, true) }}"
+    luna_username: "{{ lookup('env', 'LUNA_USERNAME') | default('admin', true) }}"
+    luna_password: "{{ lookup('env', 'LUNA_PASSWORD') }}"
+    luna_validate_certs: true
+    luna_transport: auto
+    luna_lunash_command: "{{ lookup('env', 'LUNA_LUNASH_COMMAND') | default(none, true) }}"
+  tasks:
+    - name: Gather
+      flavioimbertdomingos.luna.luna_facts:
+        host: "{{ luna_host }}"
+        port: "{{ luna_port }}"
+        username: "{{ luna_username }}"
+        password: "{{ luna_password }}"
+        validate_certs: "{{ luna_validate_certs }}"
+        transport: "{{ luna_transport }}"
+        lunash_command: "{{ luna_lunash_command }}"
+        gather: [hsm, partitions, policies, partition_policies, users, clients]
+      register: facts
+
+    - name: HSM
+      ansible.builtin.debug:
+        msg: >-
+          {{ ansible_facts.luna.hsm.label }} SN {{ ansible_facts.luna.hsm.serial }} fw {{ ansible_facts.luna.hsm.firmware }}
+          ({{ ansible_facts.luna.hsm.partitions_created }}/{{ ansible_facts.luna.hsm.partitions_allowed }} partitions,
+          via {{ facts.transport }})
+
+    - name: Partitions
+      ansible.builtin.debug:
+        msg: "{{ item.key }}: SN {{ item.value.serial }}, {{ item.value.objects }} objects, {{ item.value.used }}/{{ item.value.size }} bytes"
+      loop: "{{ ansible_facts.luna.partitions | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Clients
+      ansible.builtin.debug:
+        msg: "{{ item.key }} ({{ item.value.hostname or item.value.ip }}) -> {{ item.value.partitions | join(', ') }}"
+      loop: "{{ ansible_facts.luna.clients | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Users
+      ansible.builtin.debug:
+        msg: "{{ item.key }}: {{ item.value.roles | join(', ') }}"
+      loop: "{{ ansible_facts.luna.users | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"

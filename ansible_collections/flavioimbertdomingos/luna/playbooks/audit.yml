@@ -1,0 +1,8 @@
+---
+# Drift report: the baseline in check mode + facts, no changes made.
+- name: Luna drift audit (check mode)
+  hosts: "{{ luna_targets | default('localhost') }}"
+  gather_facts: false
+  check_mode: true
+  roles:
+    - flavioimbertdomingos.luna.luna_baseline

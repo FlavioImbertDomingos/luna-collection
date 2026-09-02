@@ -1,0 +1,9 @@
+---
+# On a Luna client host: verify partition backups on the Backup HSM and write an evidence report.
+#
+#   ansible-playbook flavioimbertdomingos.luna.backup_check -e @backups.yml
+- name: Luna backup verification
+  hosts: "{{ luna_client_hosts | default('localhost') }}"
+  gather_facts: false
+  roles:
+    - flavioimbertdomingos.luna.luna_backup_audit

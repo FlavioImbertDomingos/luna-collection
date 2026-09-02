@@ -1,0 +1,22 @@
+# Luna backup verification -- {{ inventory_hostname }}
+
+Generated {{ ansible_date_time.iso8601 if ansible_date_time is defined else lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}
+by `flavioimbertdomingos.luna.luna_backup_audit`.
+
+| Partition | Source SN | Objects (source / backup) | Backup age | Max | Status |
+|-----------|-----------|---------------------------|------------|-----|--------|
+{% for r in _luna_bk.results %}
+{% set v = r.verification | default({}) %}
+| {{ r.item.name }} | {{ v.source.serial if v.source is defined and v.source else '?' }} | {{ v.source.objects if v.source is defined and v.source else '?' }} / {{ v.backup.objects if v.backup is defined and v.backup else '-' }} | {{ (v.age_hours ~ ' h') if v.age_hours is defined and v.age_hours is not none else '-' }} | {{ r.item.max_age_hours | default(24) }} h | {{ 'OK' if v.ok | default(false) else 'PROBLEM' }} |
+{% endfor %}
+
+{% for r in _luna_bk.results if not (r.verification.ok | default(false)) %}
+{% if loop.first %}
+## Problems
+
+{% endif %}
+- **{{ r.item.name }}**: {{ (r.verification.problems if r.verification is defined else [r.msg]) | join('; ') }}
+{% endfor %}
+{% if _luna_bk.results | map(attribute='verification.ok', default=false) | list is all %}
+All backups are fresh and complete.
+{% endif %}

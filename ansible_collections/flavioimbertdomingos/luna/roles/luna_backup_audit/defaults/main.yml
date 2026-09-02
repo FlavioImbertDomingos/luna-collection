@@ -1,0 +1,15 @@
+---
+# Runs on a Luna *client* host that sees the source partitions and the Backup HSM as slots.
+luna_lunacm_command: /usr/safenet/lunaclient/bin/lunacm
+luna_co_password: "{{ lookup('env', 'LUNA_CO_PASSWORD') }}"
+
+# What to verify. One entry per partition -> backup pair.
+luna_backups: []
+#  - { name: payments-tokenization, source_slot: 0, backup_slot: 3, max_age_hours: 24 }
+#  - { name: pki-issuing-ca, source_slot: 2, backup_slot: 3, backup_partition: pki-issuing-ca, max_age_hours: 168 }
+
+# Report
+luna_backup_report_path: "{{ playbook_dir }}/luna-backup-report.md"
+luna_backup_report_json: "{{ playbook_dir }}/luna-backup-report.json"
+# Stop the play at the end when any backup is missing/stale/incomplete (after writing the report).
+luna_backup_fail_on_problem: true

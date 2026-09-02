@@ -1,0 +1,24 @@
+---
+# On a Luna client host: make sure the HA groups look like this.
+#
+#   ansible-playbook flavioimbertdomingos.luna.ha -e @ha.yml
+- name: Luna HA groups
+  hosts: "{{ luna_client_hosts | default('localhost') }}"
+  gather_facts: false
+  vars:
+    luna_lunacm_command: /usr/safenet/lunaclient/bin/lunacm
+    luna_co_password: "{{ lookup('env', 'LUNA_CO_PASSWORD') }}"
+    luna_ha_groups: []
+    #  - { label: payments-ha, members: ["154438865321", "154438865324"], ha_only: true }
+  tasks:
+    - name: HA groups
+      flavioimbertdomingos.luna.luna_ha_group:
+        lunacm_command: "{{ luna_lunacm_command }}"
+        label: "{{ item.label }}"
+        members: "{{ item.members }}"
+        password: "{{ luna_co_password }}"
+        ha_only: "{{ item.ha_only | default(omit) }}"
+        state: "{{ item.state | default('present') }}"
+      loop: "{{ luna_ha_groups }}"
+      loop_control:
+        label: "{{ item.label }}"
