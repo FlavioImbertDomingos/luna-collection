@@ -17,7 +17,7 @@ and no HSM.
 
 ---
 
-## The 10-year-old version
+## Non-techinical explanation
 
 An HSM is a very serious safe for secret keys. Inside the safe are drawers (**partitions**). Each drawer
 has rules (**policies**), a list of computers allowed to open it (**clients**), and people who may manage the
