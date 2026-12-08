@@ -60,7 +60,8 @@ docker compose up --build
 You will watch, in order: facts from the mock appliance → a drift report (`--check --diff`) → the baseline
 being applied → the same run again with `changed=0` → an HA group converged on the client → a backup
 verification with a Markdown evidence report → the REST API being switched off and every module quietly
-**falling back to LunaSH** with a warning.
+**falling back to LunaSH** with a warning → a second appliance brought to the same baseline, the two compared
+(`cluster_compare`: OK) → a rogue admin user added on one of them and the compare failing with a report.
 
 Afterwards the mock keeps running on <https://localhost:8443> (`admin` / `PASSWORD`, self-signed cert):
 

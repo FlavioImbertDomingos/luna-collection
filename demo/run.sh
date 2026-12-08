@@ -35,4 +35,23 @@ urllib.request.urlopen(urllib.request.Request("https://$LUNA_HOST:8443/mock/scen
                        context=ssl._create_unverified_context()).read()
 PY
 
+step "8. Cluster check: bring a second appliance to the same baseline, then compare the two"
+if [ -n "$LUNA_HOST_2" ]; then
+  ansible-playbook flavioimbertdomingos.luna.configure -e @demo/hsm-01.yml \
+    -e luna_host="$LUNA_HOST_2" -e luna_port="${LUNA_PORT_2:-8443}" -e luna_transport=rest
+  ansible-playbook flavioimbertdomingos.luna.cluster_compare -i demo/cluster.yml -e luna_cluster=payments_hsm
+  cat /tmp/luna-cluster-report.md
+
+  step "9. Break it: someone adds an admin user on the second appliance only -> cluster_compare must fail"
+  ansible localhost -m flavioimbertdomingos.luna.luna_user \
+    -a "host=$LUNA_HOST_2 port=${LUNA_PORT_2:-8443} username=admin password=$LUNA_PASSWORD validate_certs=false transport=rest name=rogue roles=admin"
+  if ansible-playbook flavioimbertdomingos.luna.cluster_compare -i demo/cluster.yml -e luna_cluster=payments_hsm; then
+    echo "expected cluster_compare to fail"; exit 1
+  fi
+  cat /tmp/luna-cluster-report.md
+  grep -q "DIFFERS: users" /tmp/luna-cluster-report.md
+else
+  echo "LUNA_HOST_2 not set: skipping the two-appliance cluster check"
+fi
+
 step "Done. The mock keeps running: try  docker compose exec mock-luna python3 lunash.py partition list"

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0] - 2026-12-07
+
+### Added
+- Playbook `cluster_compare`: read-only consistency check across a group of appliances. Compares firmware,
+  partitions, HSM and partition policies, users/roles and NTLS clients against a reference appliance
+  (optionally an expected firmware version and per-partition object counts), writes a Markdown + JSON
+  evidence report and fails on any difference.
+- Demo and CI: a second mock appliance; `demo/run.sh` converges it, shows the cluster matching, then adds a
+  rogue admin user on one appliance and shows `cluster_compare` catching it.
+
 ## [0.1.0] - 2026-09-02
 
 ### Added

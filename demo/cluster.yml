@@ -1,0 +1,15 @@
+# Two-appliance inventory for the cluster_compare demo. For real HSMs, list your appliances here
+# and use an appliance user with the monitor role.
+payments_hsm:
+  hosts:
+    hsm-01:
+      luna_host: "{{ lookup('env', 'LUNA_HOST') | default('127.0.0.1', true) }}"
+      luna_port: "{{ lookup('env', 'LUNA_PORT') | default(8443, true) }}"
+    hsm-02:
+      luna_host: "{{ lookup('env', 'LUNA_HOST_2') | default('127.0.0.1', true) }}"
+      luna_port: "{{ lookup('env', 'LUNA_PORT_2') | default(8444, true) }}"
+  vars:
+    luna_username: admin
+    luna_password: "{{ lookup('env', 'LUNA_PASSWORD') }}"
+    luna_validate_certs: false        # the mock has a self-signed cert; keep true for real appliances
+    luna_transport: rest              # the fake LunaSH only talks to the first mock
