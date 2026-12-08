@@ -104,6 +104,7 @@ transport: lunash   # LunaSH only (ssh admin@hsm "partition list"; key or sshpas
 | playbook `configure` / `audit` | apply the baseline / the same in check mode (a drift report) |
 | playbook `ha` | converge `luna_ha_groups` on a client host |
 | playbook `backup_check` | run the backup audit on a client host |
+| playbook `cluster_compare` | compare every HSM in a group with a reference HSM (firmware, partitions, policies, users, clients, optional object counts), write a Markdown + JSON report, fail on any difference |
 
 ### The mock
 

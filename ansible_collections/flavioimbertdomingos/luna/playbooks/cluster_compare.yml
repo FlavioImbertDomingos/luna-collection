@@ -1,0 +1,132 @@
+---
+# Compare every Luna appliance in a group against one reference appliance and fail on any difference.
+# HSMs that serve the same applications (an HA pair, the two data centres) should look the same:
+# same firmware, same partitions, same HSM and partition policies, same users/roles, same NTLS clients.
+#
+# Read-only: it only runs luna_facts. Works with an appliance user that has the `monitor` role.
+#
+#   ansible-playbook flavioimbertdomingos.luna.cluster_compare -i inventory.yml -e luna_cluster=payments_hsm
+#
+# inventory.yml
+#   payments_hsm:
+#     hosts:
+#       hsm-phx-01: { luna_host: hsm-phx-01.bank.internal }
+#       hsm-phx-02: { luna_host: hsm-phx-02.bank.internal }
+#     vars:
+#       luna_username: monitor
+#       luna_password: "{{ vault_luna_monitor_password }}"
+#
+# Connection vars per host or group (inventory wins): luna_host, luna_port (8443), luna_username,
+# luna_password, luna_validate_certs (true), luna_ca_path, luna_transport (auto), luna_lunash_command.
+#
+# Optional vars:
+#   luna_cluster_reference: hsm-phx-01      # default: the first host in the group
+#   luna_expected_firmware: "7.8.4"          # also fail if any HSM is not on this firmware
+#   luna_compare_objects: true               # compare object counts per partition (HA partitions should match)
+#   luna_compare_report_path: /tmp/luna-cluster-report.md
+- name: Luna cluster consistency check
+  hosts: "{{ luna_cluster | default('all') }}"
+  gather_facts: false
+  vars:
+    luna_expected_firmware: ""
+    luna_compare_objects: false
+    luna_compare_report_path: /tmp/luna-cluster-report.md
+    luna_compare_report_json: /tmp/luna-cluster-report.json
+    _reference: "{{ luna_cluster_reference | default(ansible_play_hosts_all | first) }}"
+  tasks:
+    - name: Gather facts from each appliance (read-only)
+      flavioimbertdomingos.luna.luna_facts:
+        host: "{{ luna_host | default(inventory_hostname) }}"
+        port: "{{ luna_port | default(8443) }}"
+        username: "{{ luna_username }}"
+        password: "{{ luna_password }}"
+        validate_certs: "{{ luna_validate_certs | default(true) }}"
+        ca_path: "{{ luna_ca_path | default(omit) }}"
+        transport: "{{ luna_transport | default('auto') }}"
+        lunash_command: "{{ luna_lunash_command | default(omit) }}"
+        gather: [hsm, partitions, policies, partition_policies, users, clients]
+      delegate_to: localhost
+
+    - name: Build a comparable summary of this appliance
+      ansible.builtin.set_fact:
+        _luna_summary:
+          firmware: "{{ ansible_facts.luna.hsm.firmware }}"
+          partitions: >-
+            {{ ansible_facts.luna.partitions | dict2items
+               | map(attribute='key') | sort }}
+          objects: >-
+            {{ dict(ansible_facts.luna.partitions | dict2items | map(attribute='key')
+                    | zip(ansible_facts.luna.partitions | dict2items | map(attribute='value.objects'))) }}
+          hsm_policies: >-
+            {{ dict(ansible_facts.luna.policies | dict2items | map(attribute='key') | map('string')
+                    | zip(ansible_facts.luna.policies | dict2items | map(attribute='value.value') | map('string'))) }}
+          partition_policies: >-
+            {{ ansible_facts.luna.partition_policies | default({}) | to_json | from_json }}
+          users: >-
+            {{ dict(ansible_facts.luna.users | dict2items | map(attribute='key')
+                    | zip(ansible_facts.luna.users | dict2items | map(attribute='value.roles') | map('sort'))) }}
+          clients: >-
+            {{ dict(ansible_facts.luna.clients | dict2items | map(attribute='key')
+                    | zip(ansible_facts.luna.clients | dict2items | map(attribute='value.partitions') | map('sort'))) }}
+
+    - name: Compare against the reference appliance
+      ansible.builtin.set_fact:
+        _luna_diffs: >-
+          {%- set ref = hostvars[_reference]._luna_summary -%}
+          {%- set me = _luna_summary -%}
+          {%- set out = [] -%}
+          {%- set keys = ['firmware', 'partitions', 'hsm_policies', 'partition_policies', 'users', 'clients'] -%}
+          {%- if luna_compare_objects | bool -%}{%- set keys = keys + ['objects'] -%}{%- endif -%}
+          {%- for k in keys -%}
+            {%- if me[k] != ref[k] -%}
+              {%- set _ = out.append({'section': k, 'this': me[k], 'reference': ref[k]}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- if luna_expected_firmware and me.firmware != luna_expected_firmware -%}
+            {%- set _ = out.append({'section': 'expected_firmware', 'this': me.firmware,
+                                    'reference': luna_expected_firmware}) -%}
+          {%- endif -%}
+          {{ out }}
+
+    - name: Show differences
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} {{ item.section }}: has {{ item.this }}, expected {{ item.reference }} (reference: {{ _reference if item.section != 'expected_firmware' else 'luna_expected_firmware' }})"
+      loop: "{{ _luna_diffs }}"
+      loop_control:
+        label: "{{ item.section }}"
+
+    - name: Write the evidence report (Markdown)
+      ansible.builtin.copy:
+        dest: "{{ luna_compare_report_path }}"
+        mode: "0644"
+        content: |
+          # Luna cluster consistency report
+
+          - Generated: {{ lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}
+          - Reference appliance: {{ _reference }}
+          - Expected firmware: {{ luna_expected_firmware or 'not set' }}
+          - Object counts compared: {{ luna_compare_objects | bool }}
+
+          | Appliance | Firmware | Partitions | Result |
+          | --- | --- | --- | --- |
+          {% for h in ansible_play_hosts_all %}
+          | {{ h }} | {{ hostvars[h]._luna_summary.firmware }} | {{ hostvars[h]._luna_summary.partitions | length }} | {{ 'OK' if hostvars[h]._luna_diffs | length == 0 else 'DIFFERS: ' ~ (hostvars[h]._luna_diffs | map(attribute='section') | join(', ')) }} |
+          {% endfor %}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write the evidence report (JSON)
+      ansible.builtin.copy:
+        dest: "{{ luna_compare_report_json }}"
+        mode: "0644"
+        content: >-
+          {{ dict(ansible_play_hosts_all | zip(ansible_play_hosts_all
+             | map('extract', hostvars, '_luna_diffs'))) | to_nice_json }}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fail when any appliance differs
+      ansible.builtin.assert:
+        that: _luna_diffs | length == 0
+        fail_msg: "{{ inventory_hostname }} is out of line in: {{ _luna_diffs | map(attribute='section') | join(', ') }} (see {{ luna_compare_report_path }})"
+        success_msg: "{{ inventory_hostname }} matches {{ _reference }}"
